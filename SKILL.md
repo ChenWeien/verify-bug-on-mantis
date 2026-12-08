@@ -233,7 +233,11 @@ Slow is expected; it is never Fail or Blocked on its own.
 
 ## Token usage
 
-Measure the tokens each bug's verification uses (for AI budget planning).
+Measure the tokens each bug's verification uses (for AI budget planning), and convert them to an API-equivalent cost in NT$ so non-engineers can read it.
+
+- Prices (USD per million tokens) of the model the session ran on. Claude Opus 5.5: input 4, cache write 8 (1-hour cache; 5-minute cache is 5), cache read 0.20, output 20. For another model, or if unsure the prices are current, check https://platform.claude.com/docs/en/about-claude/pricing first.
+- Exchange rate: the latest USD/TWD from a quick web search; if none is available, use 32.98 and say so.
+- This is an API-equivalent estimate. On a subscription plan the actual charge is plan usage, not this amount; always label it that way.
 
 1. Before step 1 of each bug, record the current UTC time as its start.
 2. After its report, sum the session transcript from that start: the newest `*.jsonl` under `~/.claude/projects/` (or `$CLAUDE_CONFIG_DIR/projects/`). Count `assistant` entries with `timestamp` ≥ start, deduplicated by `message.id`.
@@ -248,16 +252,19 @@ for l in open(f,encoding='utf-8'):
     seen.add(m.get('id')); u=m.get('usage') or {}
     t['i']+=u.get('input_tokens',0); t['cw']+=u.get('cache_creation_input_tokens',0)
     t['cr']+=u.get('cache_read_input_tokens',0); t['o']+=u.get('output_tokens',0)
-print(t, sum(t.values()), len(seen), 'calls')
+P=dict(i=4,cw=8,cr=0.20,o=20); FX=32.98  # USD/MTok (Opus 5.5, 1h cache), USD->TWD
+usd=sum(t[k]*P[k] for k in t)/1e6
+print(t, sum(t.values()), len(seen), 'calls', 'USD %.2f' % usd, 'NT$ %.0f' % (usd*FX))
 ```
 
 3. Report it as item 8 of the report. If no transcript is readable, write `Token：無法取得（找不到工作階段紀錄）`.
-4. When writing the Verified or Verify Fail note, end it with the token usage as a `<pre>` table (Input, Cache write, Cache read, Output, Total, API calls), after a line `AI 驗證 Token 用量（<apps>）：`. Recompute the total right before posting so it covers all apps tested.
+4. When writing the Verified or Verify Fail note, end it with the token usage as a `<pre>` table (Input, Cache write, Cache read, Output, Total, API calls), after a line `AI 驗證 Token 用量（<apps>）：`. Below the table add one line: `成本估算：約 NT$<twd>（US$<usd>，以 <model> API 牌價、匯率 <rate> 換算；訂閱方案實際扣的是用量額度）`. Recompute the total right before posting so it covers all apps tested.
 5. Append one line per bug to `C:\Users\soya.su\Desktop\Cowork\RTX Render\verify_token_log.csv` (from device bash: `$HOME/mnt/RTX Render/verify_token_log.csv`), even when the result is Blocked or the token count is unavailable (leave the numbers empty). Columns:
-   `date,time,bug_id,result,apps,calls,input,cache_write,cache_read,output,total`
+   `date,time,bug_id,result,apps,calls,input,cache_write,cache_read,output,total,usd,twd`
    - `date` / `time`: local time (Asia/Taipei) when the bug's verification ended, `YYYY-MM-DD`, `HH:MM`.
    - `result`: `Pass` / `Fail` / `Blocked`. `apps`: `iC8`, `CC5`, or `iC8+CC5`.
-   - Create the file with that header if it is missing. If the folder is not reachable, say so in the report instead.
+   - `usd` / `twd`: the API-equivalent cost, 2 decimals / whole number.
+   - Create the file with that header if it is missing. If an existing header lacks `usd,twd`, add them to the header and leave older rows blank. If the folder is not reachable, say so in the report instead.
 
 ## Report format
 
@@ -272,4 +279,4 @@ Per bug, separated by `---`:
 5. `## 發現（回報 RD）`, only for failures or surprises.
 6. `MCP Tool：<old> → <new>`.
 7. Tally, e.g. `原始 repro Pass；coverage 6 Pass / 0 Fail / 1 Blocked。`
-8. `Token：輸入 <i>／快取寫入 <cw>／快取讀取 <cr>／輸出 <o>，合計 <total>（<呼叫數> 次呼叫）`。
+8. `Token：輸入 <i>／快取寫入 <cw>／快取讀取 <cr>／輸出 <o>，合計 <total>（<呼叫數> 次呼叫），約 NT$<twd>（US$<usd>，API 等值）`。
