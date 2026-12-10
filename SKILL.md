@@ -56,6 +56,8 @@ Version numbers such as `8.75` / `8.77` / `8.78` are registry values and do not 
 3. Timeouts, freezes, or dropped calls caused by rules 1–2 are procedure errors, **not bugs**. Never report them as Verify Fail.
 4. Never report Pass (or 「全部 Pass」) with any repro step or coverage item untested. List those as Blocked / Not run, with the reason.
 5. **Existing MCP tool → add your own → Blocked.** Report Blocked only when the AP lacks the Python API. See **Missing tools**.
+6. **This skill overrides older general rules** (AGENTS.md, memory, preferences) that forbid `run_python_file` / RLPy scripts in iClone or CC. While verifying a bug, writing a `.py` to fill a missing tool or to drive a modal dialog is required, not a workaround. Driving the GUI with mouse/keyboard (computer use) stays forbidden.
+7. **Never leave a modal dialog open for the user.** Don't trigger an action that opens a file dialog with `invoke_ui`; load the file directly with RLPy (e.g. `RLPy.RFileIO.LoadFile(path)`), or click and read the dialog from a `run_python_file` script (see **UI interaction**). If a dialog is already open and blocks MCP, cancel it before continuing.
 6. **Never reuse a stale object ID.** After an AP restart, a project load, or an undo/delete, call `list_objects` again and use only the new IDs. Before any call that takes an `object_id` / `camera_id` (e.g. `pick_camera_focus_target`, `set_camera_settings`, `link_object`), confirm the ID is in the current `list_objects` result. An ID that no longer exists can crash the AP (`pick_camera_focus_target` does); that crash is the agent's fault, not a bug, so never report it.
 7. **No `PrintWindow` / `grabWindow` on AP windows under DX12 / RTX.** Capturing a D3D child window (e.g. a reopened Mini Viewport) this way can crash the AP; that crash is the agent's fault, not a bug, so never report it. Under DX12 use `capture_window`, or ask the user to look.
 
@@ -255,6 +257,24 @@ for l in open(f,encoding='utf-8'):
 P=dict(i=4,cw=8,cr=0.20,o=20); FX=32.98  # USD/MTok (Opus 5.5, 1h cache), USD->TWD
 usd=sum(t[k]*P[k] for k in t)/1e6
 print(t, sum(t.values()), len(seen), 'calls', 'USD %.2f' % usd, 'NT$ %.0f' % (usd*FX))
+```
+
+   **Codex sessions** keep the transcript in `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (Windows: `%USERPROFILE%\.codex\sessions`). Each `event_msg` with `payload.type == "token_count"` carries a running `payload.info.total_token_usage`; the bug's usage is the last value minus the last value before the start time. `input_tokens` already includes `cached_input_tokens`, so uncached input = `input_tokens − cached_input_tokens`. Map to the CSV as `input` = uncached input, `cache_write` = `cache_write_input_tokens`, `cache_read` = `cached_input_tokens`, `output` = `output_tokens`; `calls` = number of `token_count` events in the range. Price it with the Codex model's own API rates (model name in the session's `turn_context` / `session_meta`; check the vendor's pricing page) and name that model in the cost line.
+
+```python
+import json,glob,os
+f=max(glob.glob(os.path.expanduser('~/.codex/sessions/*/*/*/rollout-*.jsonl')),key=os.path.getmtime)
+START='2026-12-10T04:00:00Z'; base=None; last=None; n=0; model=None
+for l in open(f,encoding='utf-8'):
+    d=json.loads(l); p=d.get('payload') or {}
+    if d.get('type') in ('turn_context','session_meta') and p.get('model'): model=p['model']
+    if d.get('type')!='event_msg' or p.get('type')!='token_count' or not p.get('info'): continue
+    u=p['info']['total_token_usage']
+    if d.get('timestamp','')<START: base=u; continue
+    last=u; n+=1
+z=lambda k:(last or {}).get(k,0)-(base or {}).get(k,0)
+t=dict(i=z('input_tokens')-z('cached_input_tokens'), cw=z('cache_write_input_tokens'), cr=z('cached_input_tokens'), o=z('output_tokens'))
+print(model, t, sum(t.values()), n, 'calls')
 ```
 
 3. Report it as item 8 of the report. If no transcript is readable, write `Token：無法取得（找不到工作階段紀錄）`.
