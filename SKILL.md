@@ -79,7 +79,15 @@ Add cases from RD notes and user options. Invent nothing else. List the items be
 4. Set the render system explicitly; it cannot be read back. See **Loading and render switching**.
 5. Items that need both APs need both running; otherwise Blocked.
 
-**4. Repro.** Follow the steps in order. Prefer the tools in MCP Tool, then domain/readback tools (`load_project`, `get_scene_info`, `list_objects`, `render_image`, …). Confirm with observable state. Repro fails → **Verify Fail**; stop, skip coverage.
+**4. Repro.** Follow the steps in order. Prefer the tools in MCP Tool, then domain/readback tools (`load_project`, `get_scene_info`, `list_objects`, `render_image`, …). Confirm with observable state. Repro fails → **Verify Fail**; skip coverage, but first run **4a**.
+
+**4a. On Fail: diagnose before reporting.** Coverage stays skipped, but don't stop at "still broken":
+- Read every RD/QA note on the issue and list the causes they already suspect (e.g. "lower SSS Radius restores the DX11 look", "RTX has no AO map").
+- Run at most 3 quick experiments that test those suspicions (change one parameter, toggle one feature, re-render). Record what changed and whether the result moved, with numbers.
+- In `## 發現（回報 RD）`, sort the difference into: **規格限制** (by design / unsupported), **設計取捨待決定** (needs PM/RD decision), **未修好** (with evidence). End with one recommended next step (e.g. change the expected result, or split into a new issue).
+- Restore every parameter you changed and never save the project.
+
+**Visual evidence (any render/look bug, Pass or Fail).** Compare DX11 and RTX from the same camera (`render_image` for objects; viewport `capture_window` when the background/sky matters, since `render_image` leaves the sky transparent). Save a side-by-side image plus a zoomed crop of the problem area to `probe_m<id>\attach\`, and measure mean brightness and a detail value (std of image − Gaussian blur) inside the same region. Put the numbers in the report table and the images in the chat report.
 
 **5. Coverage** (skipped with `repro only`).
 - Reset to a known state (`load_project`) when the previous item changed the scene.
@@ -259,7 +267,7 @@ usd=sum(t[k]*P[k] for k in t)/1e6
 print(t, sum(t.values()), len(seen), 'calls', 'USD %.2f' % usd, 'NT$ %.0f' % (usd*FX))
 ```
 
-   **Codex sessions** keep the transcript in `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (Windows: `%USERPROFILE%\.codex\sessions`). Each `event_msg` with `payload.type == "token_count"` carries a running `payload.info.total_token_usage`; the bug's usage is the last value minus the last value before the start time. `input_tokens` already includes `cached_input_tokens`, so uncached input = `input_tokens − cached_input_tokens`. Map to the CSV as `input` = uncached input, `cache_write` = `cache_write_input_tokens`, `cache_read` = `cached_input_tokens`, `output` = `output_tokens`; `calls` = number of `token_count` events in the range. Price it with the Codex model's own API rates (model name in the session's `turn_context` / `session_meta`; check the vendor's pricing page) and name that model in the cost line.
+   **Codex sessions** keep the transcript in `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (Windows: `%USERPROFILE%\.codex\sessions`). Each `event_msg` with `payload.type == "token_count"` carries a running `payload.info.total_token_usage`; the bug's usage is the last value minus the last value before the start time. `input_tokens` already includes `cached_input_tokens`, so uncached input = `input_tokens − cached_input_tokens`. Map to the CSV as `input` = uncached input, `cache_write` = `cache_write_input_tokens`, `cache_read` = `cached_input_tokens`, `output` = `output_tokens`; `calls` = number of `token_count` events in the range. Price it with the Codex model's own API rates (model name in the session's `turn_context` / `session_meta`; check the vendor's pricing page) and name that model in the cost line. Price cached input at the model's cached-input rate, not the normal input rate and not zero. If you can't find the model's current rates, write `成本估算：單價待確認` instead of guessing; a result that looks implausible (e.g. under US$0.50 for more than 10M tokens) means the rates are wrong.
 
 ```python
 import json,glob,os
