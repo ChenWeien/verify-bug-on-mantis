@@ -109,6 +109,7 @@ If either document is inaccessible, record which source could not be reviewed an
 - **Verify Pass**: the repro and all required coverage in scope pass.
 - **Verify Fail**: any real failure (crash, wrong state, error), excluding procedure errors.
 - **Blocked**: no real failure was established and the repro or required coverage could not be completed. Report which checks passed and which were blocked.
+  When the repro passed, write the result as `Blocked（repro Pass，<n> 項待補測）` in the summary line and the CSV `result` column, so it is not read as "repro could not run".
 
 **7. Update Mantis.**
 - Always on Pass, no approval needed: read the existing MCP Tool value, append additional unique tools you used (incl. `get_ui`/`invoke_ui`), separated by `, `, and write the full value back. The field holds about 255 characters; put any overflow in the note. Write with `update_issue` `customFields: [{fieldId: 395, value: "<full value>"}]`. If the write fails, report `MCP Tool 欄位更新失敗（field update blocked）` with the intended value.
