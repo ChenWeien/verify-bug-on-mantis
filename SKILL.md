@@ -1,11 +1,11 @@
 ---
 name: "verify-bug-on-mantis"
-description: "Verify a resolved Mantis bug in iClone or Character Creator: rerun the repro, then test every item in the 發生原因、處理方法、影響功能範圍 field. Use when given bug ID(s) plus a build path, or asked to verify / coverage-test a Mantis bug."
+description: "Verify a resolved Mantis bug in iClone or Character Creator: rerun the repro, then verify the RD-defined scope and consult QA Test Know How and Test Asset Knowledge Base for applicable regression checks and test assets. Use when given bug ID(s) plus a build path, or asked to verify / coverage-test a Mantis bug."
 ---
 
 # Verify bug on Mantis
 
-Shared by RD and QA. Re-run the repro, then test the scope RD wrote in **發生原因、處理方法、影響功能範圍**. If that field is empty, run the repro only.
+Shared by RD and QA. Re-run the repro, then verify the applicable RD and QA coverage. Consult both QA references in step 2 for every issue, including when the RD field is empty.
 
 When you hit a new case (false alarm, unsupported scenario, tool gap), add a rule here.
 
@@ -68,9 +68,16 @@ Version numbers such as `8.75` / `8.77` / `8.78` are registry values and do not 
 **2. Parse coverage.** From 發生原因、處理方法、影響功能範圍, which has no fixed format:
 - Structured: each bullet or clause under `[QA coverage]` / `QA 建議覆蓋` is one item. `[Why]`/`[How]`/`[Scope]`/`[Effect]` are context, but a `[How]` fallback or special path is also an item.
 - Free text: split on `,` `、` `；` and newlines.
-- Empty: repro only; say 「發生原因、處理方法、影響功能範圍未填」.
+- Empty: say 「發生原因、處理方法、影響功能範圍未填」 and use the RD notes, user options, and applicable QA references to build coverage.
 
-Add cases from RD notes and user options. Invent nothing else. List the items before running them.
+**Consult both QA references before finalizing the test plan.** Read the current documents through the connected Google Drive / Docs tools when available. Use a signed-in browser to read a document if the connector is unavailable.
+
+- [QA Test Know How](https://docs.google.com/document/d/1gTI8GevnSAl1IkmOEb8kIp0bZWYKK1-SCuM8QpyQmnM/edit?tab=t.0) defines required scenarios, related features, and checkpoints. Match the issue's affected features, data, and workflow against the relevant sections. Turn applicable guidance into concrete steps and expected results, such as cross-checking Eyelash and Facial Hair, testing Subdivision before and after applying Motion or Expression, or comparing data before and after Export → Import.
+- [Test Asset Knowledge Base](https://docs.google.com/document/d/1T1lEA_Z0Cma2Nrm_nUqKz_VtHWGmmtprx1H--a5xjvE/edit?tab=t.0) lists historical issues, repro steps, test assets, root causes, fixes, and affected scope. Search the current Mantis ID first (with and without leading zeros), then use related IDs, product, feature, symptoms, asset names, or workflow to find relevant entries. Use their projects, characters, content, and repro variants where applicable. Check that the selected assets are accessible and that the historical test conditions apply to the current build.
+
+Combine applicable cases from the references, RD field, RD notes, and user options. Merge duplicates while keeping their source references. List the planned cases, required assets, expected results, and source section or Mantis ID before execution. With `repro only`, use the references to clarify the original repro and its assets, and skip the additional coverage cases. If neither document adds a relevant case, report that and run the cases already in scope.
+
+If either document is inaccessible, record which source could not be reviewed and why. Continue with the repro and the coverage that can be verified. Mark any required check or coverage that cannot be determined without that source as Blocked. If an asset is unavailable and no equivalent can exercise the same failure condition, mark its case Blocked.
 
 **3. Prepare the AP.**
 1. Resolve exactly one exe: `IC*_<ver>\Bin64\iClone.exe` or `CC*_<ver>\Bin64\CharacterCreator.exe`. It must exist; ask if several match.
@@ -98,9 +105,9 @@ Add cases from RD notes and user options. Invent nothing else. List the items be
 - Missing assets → Blocked. Missing tool → **Missing tools**.
 
 **6. Result.**
-- **Verify Pass**: repro and every executed item pass; Blocked items are listed.
+- **Verify Pass**: the repro and all required coverage in scope pass.
 - **Verify Fail**: any real failure (crash, wrong state, error), excluding procedure errors.
-- **Blocked**: the repro could not run.
+- **Blocked**: no real failure was established and the repro or required coverage could not be completed. Report which checks passed and which were blocked.
 
 **7. Update Mantis.**
 - Always on Pass, no approval needed: read the existing MCP Tool value, append additional unique tools you used (incl. `get_ui`/`invoke_ui`), separated by `, `, and write the full value back. The field holds about 255 characters; put any overflow in the note. Write with `update_issue` `customFields: [{fieldId: 395, value: "<full value>"}]`. If the write fails, report `MCP Tool 欄位更新失敗（field update blocked）` with the intended value.
@@ -302,6 +309,7 @@ Per bug, separated by `---`:
 3. Context: link, exe + version, project, field format of 發生原因、處理方法、影響功能範圍 (條列 / 一行文字 / 未填), options.
 4. Table `項目 | 結果 | 依據`, with one result column per AP when both are tested.
    - First row `原始 repro`, then one row per item.
+   - For QA-derived checks, include the document link and the QA Test Know How section or Test Asset Knowledge Base Mantis ID in 依據. Name the test asset used when applicable. In the context, also state when either source had no relevant match or could not be reviewed.
    - 結果: `Pass` / `Fail` / `Blocked` + a short qualifier.
    - 依據: calls and key values in backticks, 1–3 sentences; flag partial evidence (e.g. registry only).
 5. `## 發現（回報 RD）`, only for failures or surprises.
