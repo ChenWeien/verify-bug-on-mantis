@@ -42,3 +42,5 @@ Restart Cursor, or start a new agent chat, after installing.
 ## Usage
 
 Provide a Mantis bug ID and a build/version path. The skill reads the issue, launches the matching iClone or Character Creator build, follows the repro steps, and reports **Verify Pass**, **Verify Fail**, or **Blocked**.
+
+For each bug, the skill consults **QA Test Know How** for required checks and related regression scenarios, and **Test Asset Knowledge Base** for relevant historical Mantis cases and test assets. Verification reports identify the references used.
